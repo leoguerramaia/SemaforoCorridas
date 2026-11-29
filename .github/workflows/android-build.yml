@@ -28,21 +28,34 @@ jobs:
         with:
           gradle-version: 8.13
 
+      - name: Decodificar chave de assinatura
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > /tmp/semaforo-release.jks
+
       - name: Rodar testes unitários
         run: gradle testGithubDebugUnitTest
 
-      - name: Gerar APK (distribuição GitHub)
-        run: gradle assembleGithubDebug
+      - name: Gerar APK assinado (GitHub)
+        run: gradle assembleGithubRelease
+        env:
+          KEYSTORE_PATH: /tmp/semaforo-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Gerar AAB (Google Play Store)
+      - name: Gerar AAB assinado (Play Store)
         run: gradle bundlePlaystoreRelease
+        env:
+          KEYSTORE_PATH: /tmp/semaforo-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Anexar artefatos ao workflow
         uses: actions/upload-artifact@v4
         with:
           name: SemaforoCorridas-builds
           path: |
-            app/build/outputs/apk/github/debug/*.apk
+            app/build/outputs/apk/github/release/*.apk
             app/build/outputs/bundle/playstoreRelease/*.aab
 
       - name: Publicar Release no GitHub (quando houver tag v*)
@@ -50,5 +63,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            app/build/outputs/apk/github/debug/*.apk
+            app/build/outputs/apk/github/release/*.apk
             app/build/outputs/bundle/playstoreRelease/*.aab
