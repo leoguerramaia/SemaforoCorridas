@@ -66,7 +66,6 @@ class OverlayManager(private val context: Context) {
                 try {
                     windowManager.removeView(view)
                 } catch (_: IllegalArgumentException) {
-                    // View já removida
                 }
             }
             overlayView = null
@@ -100,7 +99,6 @@ class OverlayManager(private val context: Context) {
                     try {
                         windowManager.updateViewLayout(view, params)
                     } catch (_: IllegalArgumentException) {
-                        // Ignora se já removida
                     }
                     true
                 }

@@ -23,10 +23,6 @@ data class AvailableRelease(
     val apkDownloadUrl: String?
 )
 
-/**
- * Verifica silenciosamente se há nova Release no GitHub (para exibir a notificação no app),
- * salva as notas da versão (para mostrar as novidades após instalar) e baixa/instala o APK.
- */
 object GithubAutoUpdater {
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -51,7 +47,6 @@ object GithubAutoUpdater {
                     mainHandler.post { onUpdateAvailable(release) }
                 }
             } catch (_: Exception) {
-                // Falha silenciosa quando offline
             }
         }
     }
@@ -82,7 +77,6 @@ object GithubAutoUpdater {
                     return@execute
                 }
 
-                // Salva as novidades da versão para exibir automaticamente na primeira abertura pós-update
                 ConfigRepository(appContext).savePendingReleaseNotes(
                     release.versionName,
                     release.releaseNotes

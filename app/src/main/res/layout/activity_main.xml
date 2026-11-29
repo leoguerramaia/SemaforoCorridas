@@ -12,19 +12,34 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <TextView
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="@color/text_primary"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/app_name"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOpenHistory"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="📋 Histórico" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Avaliação instantânea (&lt; 1s) de corridas Uber e 99"
+            android:text="Avaliação instantânea (&lt; 1s) de ofertas Uber e 99"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
@@ -53,8 +68,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:maxLines="3"
                 android:ellipsize="end"
+                android:maxLines="3"
                 android:textColor="#E2E8F0"
                 android:textSize="12sp" />
 
@@ -67,7 +82,7 @@
                 android:text="Atualizar agora" />
         </LinearLayout>
 
-        <!-- Guia expansível: Como funciona o aplicativo e o Índice de Aceitação -->
+        <!-- Guia expansível: Como funciona -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -91,28 +106,17 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingExtra="3dp"
-                android:text="1. Leitura automática (&lt; 1s): o app lê apenas os números da oferta do Uber e da 99 (sem clicar por você) e exibe um card flutuante.
-
-2. Métricas editáveis (0 = desativado):
-• Prioritárias (Peso 3 cada): R$/km e R$/hora.
-• Secundárias (Peso 1 cada): Valor Mínimo, Valor Líquido (já descontando o combustível do seu carro), Nota Mínima e Distância até Embarque.
-
-3. Índice de Aceitação (0 a 100): combina todas as métricas preenchidas dando 3x mais peso para R$/km e R$/hora. Índice ≥ 75 é Favorável; abaixo de 75 é Desfavorável.
-
-4. Cores do Semáforo:
-• VERDE (Aceitar): todos os critérios preenchidos foram atingidos.
-• AMARELO (Atenção): algum critério falhou, mas o Índice ficou Favorável (≥ 75). O card destaca o critério fora da meta.
-• VERMELHO (Recusar): algum critério falhou e o Índice ficou Desfavorável (&lt; 75). O card destaca o critério fora da meta."
+                android:text="1. Leitura exclusiva de ofertas (&lt; 1s): o app lê apenas enquanto o card da oferta (Aceitar / Tenho interesse) está na tela e para automaticamente assim que você entra na corrida.\n\n2. Métricas editáveis (0 = desativado):\n• Prioritárias (Peso 3 cada): R$/km e R$/hora.\n• Secundárias (Peso 1 cada): Valor Mínimo, Valor Líquido, Nota Mínima e Distância até Embarque.\n\n3. Índice de Aceitação (0 a 100): Índice ≥ 75 é Favorável; abaixo de 75 é Desfavorável.\n• VERDE: todos os critérios ativos atingidos.\n• AMARELO: algum critério falhou, mas Índice ≥ 75.\n• VERMELHO: algum critério falhou e Índice &lt; 75.\n\n4. Android Auto e Áudio: envia notificação com o veredito para a tela do carro e reproduz alertas sonoros configuráveis.\n\n5. Histórico por dia: todas as ofertas ficam salvas para você marcar se aceitou ou não e acompanhar o compilado geral do dia."
                 android:textColor="@color/text_primary"
                 android:textSize="12sp"
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- 1. Seleção de Plataforma: Uber / 99 / Ambos -->
+        <!-- 1. Aplicativo Ativo -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="14dp"
             android:background="@drawable/bg_card_dark"
             android:orientation="vertical"
             android:padding="14dp">
@@ -124,14 +128,6 @@
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="Escolha qual aplicativo será monitorado na tela:"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/togglePlatformGroup"
@@ -167,7 +163,7 @@
             </com.google.android.material.button.MaterialButtonToggleGroup>
         </LinearLayout>
 
-        <!-- 2. Meu Carro, Combustível e Calculadora de Sugestão -->
+        <!-- 2. Meu Carro e Sugestão -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -286,7 +282,6 @@
                     android:id="@+id/tvSuggestionTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Sugestão calculada e aplicada abaixo:"
                     android:textColor="@color/accent_blue"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -301,7 +296,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 3. Métricas Editáveis -->
+        <!-- 3. Suas Métricas -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -322,7 +317,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:hint="Mínimo por km (R$/km)">
+                android:hint="Mínimo por km (R$/km — Prioritária)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etMinReaisPerKm"
@@ -335,7 +330,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Mínimo por hora bruto (R$/h — 0 para desativar)">
+                android:hint="Mínimo por hora bruto (R$/h — Prioritária)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etMinReaisPerHour"
@@ -348,7 +343,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Valor mínimo da corrida (R$ — 0 = sem mínimo)">
+                android:hint="Valor mínimo da corrida (R$ — 0 = qualquer)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etMinFare"
@@ -361,7 +356,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:hint="Valor líquido mínimo (R$ — 0 = qualquer valor)">
+                android:hint="Valor líquido mínimo (R$ — 0 = qualquer)">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/etMinNetProfit"
@@ -418,17 +413,7 @@
                 android:textColor="@color/text_primary" />
         </LinearLayout>
 
-        <!-- Botão Salvar -->
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnSaveConfig"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="14dp"
-            android:text="Salvar Configurações"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <!-- 4. Permissões Obrigatórias -->
+        <!-- 4. Alertas de Áudio e Android Auto -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -440,7 +425,95 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="4. Permissões Obrigatórias"
+                android:text="4. Áudio dos Alertas e Android Auto"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swEnableAudio"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Ativar áudio nas corridas (Verde / Amarelo / Vermelho)"
+                android:textColor="@color/text_primary" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/swEnableAndroidAutoNotif"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Enviar alerta visual para Android Auto (notificação)"
+                android:textColor="@color/text_primary" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Por padrão o app fala em português (&quot;Ô louco meu&quot;, &quot;Se vira nos 30&quot;, &quot;Tá pegando fogo bicho&quot;). Se quiser usar arquivos .mp3 próprios do celular, selecione abaixo:"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickGreenAudio"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="MP3 Verde"
+                    android:textSize="11sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickYellowAudio"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:text="MP3 Amarelo"
+                    android:textSize="11sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnPickRedAudio"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="MP3 Verm."
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Botão Salvar -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveConfig"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="14dp"
+            android:text="Salvar Configurações"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- 5. Permissões Obrigatórias -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/bg_card_dark"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="5. Permissões Obrigatórias"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -494,12 +567,11 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 5. Simulador de Teste -->
+        <!-- 6. Simulador de Teste -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:layout_marginBottom="24dp"
             android:background="@drawable/bg_card_dark"
             android:orientation="vertical"
             android:padding="14dp">
@@ -507,7 +579,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="5. Simulador de Teste (Sem esperar corrida real)"
+                android:text="6. Simulador de Teste (Card + Áudio + Histórico)"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -523,24 +595,35 @@
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginEnd="4dp"
                     android:layout_weight="1"
-                    android:text="Testar Boa (Uber)" />
+                    android:text="Verde" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnTestYellowRide"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:text="Amarelo" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnTestBadRide"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
-                    android:text="Testar Ruim (99)" />
+                    android:text="Vermelho" />
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 7. Diagnóstico Ao Vivo -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
             android:layout_marginBottom="14dp"
             android:background="@drawable/bg_card_dark"
             android:orientation="vertical"
@@ -549,7 +632,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="6. Diagnóstico de Leitura (Ao Vivo)"
+                android:text="7. Diagnóstico de Leitura (Ao Vivo)"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />

@@ -13,15 +13,6 @@ data class MetricSuggestion(
     val estimatedNetPerHour: Double
 )
 
-/**
- * Calcula sugestões realistas de R$/km e R$/hora com base no veículo, combustível e consumo.
- *
- * Premissas transparentes:
- * - Custo de combustível/km = Preço do combustível / Consumo (km/L)
- * - Reserva de manutenção/desgaste/pneus/seguro = R$ 0,30/km (combustão) ou R$ 0,18/km (elétrico)
- * - Margem líquida mínima alvo = R$ 0,60/km (piso geral de R$ 1,50/km)
- * - Velocidade média urbana de referência = 22 km/h (piso geral de R$ 35,00/h)
- */
 object MetricsSuggester {
 
     private const val TARGET_NET_MARGIN_PER_KM = 0.60

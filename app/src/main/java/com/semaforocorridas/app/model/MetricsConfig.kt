@@ -32,7 +32,12 @@ data class MetricsConfig(
     val minPassengerRating: Double = 4.86,
     val maxPickupMeters: Int = 500,
     val includePickupInMetrics: Boolean = true,
-    val overlayDurationSeconds: Int = 8
+    val overlayDurationSeconds: Int = 8,
+    val enableAudioAlerts: Boolean = true,
+    val enableAndroidAutoNotifications: Boolean = true,
+    val customGreenAudioUri: String = "",
+    val customYellowAudioUri: String = "",
+    val customRedAudioUri: String = ""
 ) {
     val fuelCostPerKm: Double
         get() = if (kmPerLiter > 0.0) fuelPricePerLiter / kmPerLiter else 0.0

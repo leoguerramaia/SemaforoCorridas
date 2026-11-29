@@ -4,10 +4,11 @@ import com.semaforocorridas.app.model.RideOffer
 import com.semaforocorridas.app.model.RidePlatform
 
 /**
- * Parser ultrarrápido (< 5 ms) para textos capturados da tela do Uber Motorista
- * e 99 Motorista em Português (Brasil).
+ * Parser ultrarrápido (< 5 ms) para ofertas do Uber Motorista e 99 Motorista em PT-BR.
  *
- * Todas as expressões regulares são pré-compiladas para evitar alocações em tempo real.
+ * Regra anti-falso-positivo:
+ * - Exige a presença explícita de um botão/indicador real de oferta pendente ("Aceitar", "Tenho interesse", etc.).
+ * - Bloqueia imediatamente telas de corrida já aceita/em andamento ou extrato de ganhos.
  */
 object RideOfferParser {
 
@@ -20,8 +21,36 @@ object RideOfferParser {
     private val RATING_WITH_STAR_REGEX = Regex("""[★⭐]\s*([1-5][.,]\d{1,2})|([1-5][.,]\d{1,2})\s*[★⭐]""")
     private val STANDALONE_RATING_REGEX = Regex("""^([1-5][.,]\d{2})(?:\s*\(\d+\))?$""")
 
-    private val OFFER_HINT_KEYWORDS = listOf(
-        "aceitar", "tenho interesse", "confirmar", "toque", "viagem", "corrida", "distância", "embarque", "min", "km", "uberx", "comfort", "black", "pop", "99pop", "exclusivo", "moto", "est. de"
+    // Obrigatório: pelo menos um destes termos de oferta ativa (antes de aceitar) deve estar visível
+    private val REQUIRED_OFFER_ACTIONS = listOf(
+        "aceitar",
+        "tenho interesse",
+        "toque para aceitar",
+        "confirmar corrida",
+        "est. de r$",
+        "exclusivo",
+        "radar de viagens"
+    )
+
+    // Bloqueio: se qualquer um destes termos aparecer, o motorista já está em corrida ativa, navegando ou vendo ganhos
+    private val ACTIVE_TRIP_OR_NON_OFFER_BLOCKERS = listOf(
+        "iniciar viagem",
+        "iniciar corrida",
+        "finalizar viagem",
+        "finalizar corrida",
+        "encerrar viagem",
+        "cheguei",
+        "chegou ao local",
+        "aguardando passageiro",
+        "aguardando o passageiro",
+        "deslize para iniciar",
+        "deslize para finalizar",
+        "cancelar viagem",
+        "ir até o passageiro",
+        "ganhos de hoje",
+        "última viagem",
+        "ficar offline",
+        "você está online"
     )
 
     fun detectPlatform(packageName: String?): RidePlatform {
@@ -33,6 +62,14 @@ object RideOfferParser {
         }
     }
 
+    fun isActiveTripScreen(rawLines: List<String>): Boolean {
+        if (rawLines.isEmpty()) return false
+        val joined = normalizeJoin(rawLines)
+        val hasOfferAction = REQUIRED_OFFER_ACTIONS.any { joined.contains(it) }
+        if (hasOfferAction) return false
+        return ACTIVE_TRIP_OR_NON_OFFER_BLOCKERS.any { joined.contains(it) }
+    }
+
     fun parse(rawLines: List<String>, platform: RidePlatform): RideOffer? {
         if (rawLines.isEmpty()) return null
 
@@ -42,21 +79,29 @@ object RideOfferParser {
                 .replace('\n', ' ')
                 .trim()
         }.filter { it.isNotEmpty() }
+
         if (lines.isEmpty()) return null
 
         val joinedLower = lines.joinToString(" ").lowercase()
-        val hasOfferHint = OFFER_HINT_KEYWORDS.any { joinedLower.contains(it) }
-        if (!hasOfferHint) return null
+
+        // 1. Exige botão/marcador de oferta ativa (antes de aceitar)
+        val hasRequiredAction = REQUIRED_OFFER_ACTIONS.any { joinedLower.contains(it) }
+        if (!hasRequiredAction) return null
+
+        // 2. Se houver texto inequívoco de corrida já em andamento sem botão de aceitar, ignora
+        if (ACTIVE_TRIP_OR_NON_OFFER_BLOCKERS.any { joinedLower.contains(it) } &&
+            !joinedLower.contains("aceitar") &&
+            !joinedLower.contains("tenho interesse")
+        ) {
+            return null
+        }
 
         var fare: Double? = null
         val distancesKm = mutableListOf<Double>()
         val durationsMin = mutableListOf<Int>()
         var rating: Double? = null
 
-        for (rawLine in lines) {
-            val line = rawLine.trim()
-            if (line.isEmpty()) continue
-
+        for (line in lines) {
             if (fare == null && !line.contains("/km", ignoreCase = true)) {
                 val fareMatch = FARE_REGEX.find(line)
                 if (fareMatch != null) {
@@ -132,6 +177,12 @@ object RideOfferParser {
             passengerRating = rating,
             rawSnippet = lines.take(8).joinToString(" | ")
         )
+    }
+
+    private fun normalizeJoin(rawLines: List<String>): String {
+        return rawLines.joinToString(" ") {
+            it.replace('\u00A0', ' ').replace('\u202F', ' ').replace('\n', ' ')
+        }.lowercase()
     }
 
     private fun parsePtBrDouble(raw: String): Double? {

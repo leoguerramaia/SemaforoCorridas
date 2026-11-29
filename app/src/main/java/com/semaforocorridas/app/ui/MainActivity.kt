@@ -1,18 +1,26 @@
 package com.semaforocorridas.app.ui
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.semaforocorridas.app.BuildConfig
 import com.semaforocorridas.app.R
+import com.semaforocorridas.app.audio.VerdictAudioPlayer
 import com.semaforocorridas.app.data.ConfigRepository
+import com.semaforocorridas.app.data.DiagnosticLog
+import com.semaforocorridas.app.data.RideHistoryRepository
 import com.semaforocorridas.app.databinding.ActivityMainBinding
 import com.semaforocorridas.app.engine.MetricsSuggester
 import com.semaforocorridas.app.engine.RideEvaluator
@@ -22,15 +30,51 @@ import com.semaforocorridas.app.model.MetricsConfig
 import com.semaforocorridas.app.model.PlatformSelection
 import com.semaforocorridas.app.model.RidePlatform
 import com.semaforocorridas.app.model.VehicleCatalog
+import com.semaforocorridas.app.model.Verdict
+import com.semaforocorridas.app.overlay.AndroidAutoNotifier
 import com.semaforocorridas.app.overlay.OverlayManager
 import com.semaforocorridas.app.service.RideAccessibilityService
+import com.semaforocorridas.app.update.GithubAutoUpdater
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var configRepository: ConfigRepository
+    private lateinit var historyRepository: RideHistoryRepository
     private lateinit var overlayManager: OverlayManager
+    private lateinit var androidAutoNotifier: AndroidAutoNotifier
+    private lateinit var audioPlayer: VerdictAudioPlayer
+
+    private var pickingForVerdict: Verdict? = null
+    private var customGreenUri: String = ""
+    private var customYellowUri: String = ""
+    private var customRedUri: String = ""
+
+    private val audioPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val verdict = pickingForVerdict ?: return@registerForActivityResult
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+            }
+            when (verdict) {
+                Verdict.ACCEPT -> customGreenUri = uri.toString()
+                Verdict.CAUTION -> customYellowUri = uri.toString()
+                Verdict.REJECT -> customRedUri = uri.toString()
+            }
+            val updated = readConfigFromForm()
+            configRepository.save(updated)
+            updateAudioButtonLabels(updated)
+            Toast.makeText(this, "Áudio personalizado salvo!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val notifPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,8 +82,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         configRepository = ConfigRepository(this)
+        historyRepository = RideHistoryRepository(this)
         overlayManager = OverlayManager(this)
+        androidAutoNotifier = AndroidAutoNotifier(this)
+        audioPlayer = VerdictAudioPlayer(this)
 
+        requestNotificationPermissionIfNeeded()
         setupDropdowns()
         populateForm(configRepository.load())
         setupListeners()
@@ -50,6 +98,23 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermissionStatus()
+    }
+
+    override fun onDestroy() {
+        audioPlayer.release()
+        super.onDestroy()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     private fun setupDropdowns() {
@@ -114,9 +179,26 @@ class MainActivity : AppCompatActivity() {
         binding.etMaxPickupMeters.setText(config.maxPickupMeters.toString())
         binding.etOverlaySeconds.setText(config.overlayDurationSeconds.toString())
         binding.swIncludePickup.isChecked = config.includePickupInMetrics
+        binding.swEnableAudio.isChecked = config.enableAudioAlerts
+        binding.swEnableAndroidAutoNotif.isChecked = config.enableAndroidAutoNotifications
+
+        customGreenUri = config.customGreenAudioUri
+        customYellowUri = config.customYellowAudioUri
+        customRedUri = config.customRedAudioUri
+        updateAudioButtonLabels(config)
+    }
+
+    private fun updateAudioButtonLabels(config: MetricsConfig) {
+        binding.btnPickGreenAudio.text = if (config.customGreenAudioUri.isNotBlank()) "MP3 Verde ✓" else "MP3 Verde"
+        binding.btnPickYellowAudio.text = if (config.customYellowAudioUri.isNotBlank()) "MP3 Amar. ✓" else "MP3 Amarelo"
+        binding.btnPickRedAudio.text = if (config.customRedAudioUri.isNotBlank()) "MP3 Verm. ✓" else "MP3 Verm."
     }
 
     private fun setupListeners() {
+        binding.btnOpenHistory.setOnClickListener {
+            startActivity(Intent(this, HistoryActivity::class.java))
+        }
+
         binding.tvHowItWorksToggle.setOnClickListener {
             val isVisible = binding.tvHowItWorksBody.visibility == View.VISIBLE
             binding.tvHowItWorksBody.visibility = if (isVisible) View.GONE else View.VISIBLE
@@ -129,12 +211,21 @@ class MainActivity : AppCompatActivity() {
 
         if (BuildConfig.ENABLE_GITHUB_UPDATER) {
             binding.btnCheckGithubUpdate.visibility = View.VISIBLE
-            binding.btnCheckGithubUpdate.setOnClickListener {
-                startAutomaticUpdate()
-            }
-            binding.btnBannerUpdateNow.setOnClickListener {
-                startAutomaticUpdate()
-            }
+            binding.btnCheckGithubUpdate.setOnClickListener { startAutomaticUpdate() }
+            binding.btnBannerUpdateNow.setOnClickListener { startAutomaticUpdate() }
+        }
+
+        binding.btnPickGreenAudio.setOnClickListener {
+            pickingForVerdict = Verdict.ACCEPT
+            audioPickerLauncher.launch(arrayOf("audio/*"))
+        }
+        binding.btnPickYellowAudio.setOnClickListener {
+            pickingForVerdict = Verdict.CAUTION
+            audioPickerLauncher.launch(arrayOf("audio/*"))
+        }
+        binding.btnPickRedAudio.setOnClickListener {
+            pickingForVerdict = Verdict.REJECT
+            audioPickerLauncher.launch(arrayOf("audio/*"))
         }
 
         binding.btnCalculateSuggestion.setOnClickListener {
@@ -163,12 +254,18 @@ class MainActivity : AppCompatActivity() {
             runSimulation(
                 platform = RidePlatform.UBER,
                 sampleLines = listOf(
-                    "UberX",
-                    "R$ 16,50",
-                    "★ 4,94",
-                    "2 min (350 m) de distância",
-                    "14 min (6,8 km) de viagem",
-                    "Aceitar"
+                    "UberX", "R$ 16,50", "★ 4,94",
+                    "2 min (350 m) de distância", "14 min (6,8 km) de viagem", "Aceitar"
+                )
+            )
+        }
+
+        binding.btnTestYellowRide.setOnClickListener {
+            runSimulation(
+                platform = RidePlatform.UBER,
+                sampleLines = listOf(
+                    "UberX", "R$ 14,65", "Est. de R$2,36/km", "4,82 (2112)",
+                    "8 min (2.6 km)", "11 minutos (3.6 km)", "Tenho interesse"
                 )
             )
         }
@@ -177,12 +274,8 @@ class MainActivity : AppCompatActivity() {
             runSimulation(
                 platform = RidePlatform.NINETY_NINE,
                 sampleLines = listOf(
-                    "99Pop",
-                    "R$ 11,00",
-                    "4,72 ★",
-                    "4 min (950 m) até embarque",
-                    "21 min (6,5 km) de viagem",
-                    "Aceitar"
+                    "99Pop", "R$ 11,00", "4,72 ★",
+                    "4 min (950 m) até embarque", "21 min (6,5 km) de viagem", "Aceitar"
                 )
             )
         }
@@ -198,7 +291,6 @@ class MainActivity : AppCompatActivity() {
 
         val suggestion = MetricsSuggester.suggest(fuel, kmL, price)
 
-        // Preenche automaticamente os campos editáveis de R$/km e R$/h com a sugestão
         binding.etMinReaisPerKm.setText(formatInput(suggestion.suggestedReaisPerKm))
         binding.etMinReaisPerHour.setText(formatInput(suggestion.suggestedReaisPerHour))
 
@@ -218,7 +310,6 @@ class MainActivity : AppCompatActivity() {
         )
         binding.boxSuggestionResult.visibility = View.VISIBLE
 
-        // Salva imediatamente os dados do carro + métricas sugeridas
         configRepository.save(readConfigFromForm())
         Toast.makeText(this, "Sugestão calculada e aplicada!", Toast.LENGTH_SHORT).show()
     }
@@ -238,7 +329,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val eval = RideEvaluator.evaluate(offer, config, startNanos)
+        historyRepository.recordEvaluation(eval)
         overlayManager.show(eval, config.overlayDurationSeconds)
+        if (config.enableAndroidAutoNotifications) {
+            androidAutoNotifier.notifyOffer(eval)
+        }
+        audioPlayer.play(eval.verdict, config)
     }
 
     private fun readConfigFromForm(): MetricsConfig {
@@ -262,7 +358,12 @@ class MainActivity : AppCompatActivity() {
             minPassengerRating = parseDouble(binding.etMinRating.text?.toString(), 4.86),
             maxPickupMeters = binding.etMaxPickupMeters.text?.toString()?.trim()?.toIntOrNull() ?: 500,
             includePickupInMetrics = binding.swIncludePickup.isChecked,
-            overlayDurationSeconds = (binding.etOverlaySeconds.text?.toString()?.trim()?.toIntOrNull() ?: 8).coerceIn(2, 30)
+            overlayDurationSeconds = (binding.etOverlaySeconds.text?.toString()?.trim()?.toIntOrNull() ?: 8).coerceIn(2, 30),
+            enableAudioAlerts = binding.swEnableAudio.isChecked,
+            enableAndroidAutoNotifications = binding.swEnableAndroidAutoNotif.isChecked,
+            customGreenAudioUri = customGreenUri,
+            customYellowAudioUri = customYellowUri,
+            customRedAudioUri = customRedUri
         )
     }
 
@@ -275,13 +376,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         val accGranted = isAccessibilityServiceEnabled()
-        val running = com.semaforocorridas.app.data.DiagnosticLog.serviceConnected
+        val running = DiagnosticLog.serviceConnected
         binding.tvAccessibilityStatus.text = when {
             accGranted && running -> "Leitura de tela: Ativa e conectada ✓"
             accGranted -> "Leitura de tela: Ativa (aguardando sistema)"
             else -> "Leitura de tela: Pendente"
         }
-        binding.tvDiagnosticLog.text = com.semaforocorridas.app.data.DiagnosticLog.lastEventSummary
+        binding.tvDiagnosticLog.text = DiagnosticLog.lastEventSummary
     }
 
     private fun isAccessibilityServiceEnabled(): Boolean {
@@ -293,15 +394,10 @@ class MainActivity : AppCompatActivity() {
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
-    private fun parseDouble(raw: String?, fallback: Double): Double {
-        if (raw.isNullOrBlank()) return fallback
-        return raw.trim().replace(",", ".").toDoubleOrNull() ?: fallback
-    }
-
     private fun startAutomaticUpdate() {
         binding.btnCheckGithubUpdate.isEnabled = false
         binding.btnBannerUpdateNow.isEnabled = false
-        com.semaforocorridas.app.update.GithubAutoUpdater.checkAndUpdate(
+        GithubAutoUpdater.checkAndUpdate(
             context = this,
             onStatus = { status ->
                 binding.btnCheckGithubUpdate.text = status
@@ -319,7 +415,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkUpdateBannerSilently() {
         if (!BuildConfig.ENABLE_GITHUB_UPDATER) return
-        com.semaforocorridas.app.update.GithubAutoUpdater.checkSilently(this) { release ->
+        GithubAutoUpdater.checkSilently(this) { release ->
             binding.tvUpdateBannerTitle.text = "🔔 Nova atualização disponível (${release.tagName})"
             binding.tvUpdateBannerNotes.text = release.releaseNotes.ifBlank {
                 "Toque em Atualizar agora para baixar e instalar automaticamente."
@@ -339,22 +435,25 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle("🎉 Novidades da versão v$currentVersion")
             .setMessage(notes)
-            .setPositiveButton("Entendi") { dialog, _ ->
-                dialog.dismiss()
-            }
+            .setPositiveButton("Entendi") { dialog, _ -> dialog.dismiss() }
             .setCancelable(true)
             .show()
 
         configRepository.saveLastSeenVersion(currentVersion)
     }
 
+    private fun parseDouble(raw: String?, fallback: Double): Double {
+        if (raw.isNullOrBlank()) return fallback
+        return raw.trim().replace(",", ".").toDoubleOrNull() ?: fallback
+    }
+
     private fun formatInput(value: Double): String = String.format(Locale.US, "%.2f", value)
 
     companion object {
         private const val DEFAULT_WHATS_NEW =
-            "• Notificação automática no topo do app quando houver nova versão.\n" +
-            "• Tela de novidades exibida automaticamente após cada atualização.\n" +
-            "• Botão Verificar atualizações com download e instalação integrados.\n" +
-            "• Índice de Aceitação ponderado (0 a 100) e filtro de Valor Líquido mínimo."
+            "• Leitura exclusiva de ofertas: não exibe mais popups falsos após aceitar a corrida.\n" +
+            "• Nova tela de Histórico de Corridas separado por dia, com classificação Aceitei/Não aceitei e compilado geral do dia.\n" +
+            "• Alertas de áudio (Verde: Ô louco meu / Amarelo: Se vira nos 30 / Vermelho: Tá pegando fogo bicho) com botão para desativar e suporte a MP3 próprios.\n" +
+            "• Notificações de alerta compatíveis com Android Auto."
     }
 }

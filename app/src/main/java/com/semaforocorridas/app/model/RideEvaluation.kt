@@ -1,9 +1,9 @@
 package com.semaforocorridas.app.model
 
 enum class Verdict {
-    ACCEPT,   // Verde: todos os critérios ativos atingidos
-    CAUTION,  // Amarelo: algum critério não atingido, mas índice favorável (>= 75)
-    REJECT    // Vermelho: algum critério não atingido e índice desfavorável (< 75)
+    ACCEPT,   // Verde
+    CAUTION,  // Amarelo
+    REJECT    // Vermelho
 }
 
 data class RideEvaluation(

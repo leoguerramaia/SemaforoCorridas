@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Permissão para exibir o card flutuante (semáforo) sobre o Uber e a 99 -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -22,7 +22,12 @@
             </intent-filter>
         </activity>
 
-        <!-- Serviço de Acessibilidade somente leitura para Uber Motorista e 99 Motorista -->
+        <activity
+            android:name=".ui.HistoryActivity"
+            android:exported="false"
+            android:label="Histórico de Corridas"
+            android:parentActivityName=".ui.MainActivity" />
+
         <service
             android:name=".service.RideAccessibilityService"
             android:exported="false"

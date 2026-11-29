@@ -24,7 +24,12 @@ class ConfigRepository(context: Context) {
             minPassengerRating = prefs.getFloat(KEY_MIN_RATING, 4.86f).toDouble(),
             maxPickupMeters = prefs.getInt(KEY_MAX_PICKUP_M, 500),
             includePickupInMetrics = prefs.getBoolean(KEY_INCLUDE_PICKUP, true),
-            overlayDurationSeconds = prefs.getInt(KEY_OVERLAY_SECONDS, 8)
+            overlayDurationSeconds = prefs.getInt(KEY_OVERLAY_SECONDS, 8),
+            enableAudioAlerts = prefs.getBoolean(KEY_ENABLE_AUDIO, true),
+            enableAndroidAutoNotifications = prefs.getBoolean(KEY_ENABLE_AA_NOTIF, true),
+            customGreenAudioUri = prefs.getString(KEY_AUDIO_GREEN_URI, "") ?: "",
+            customYellowAudioUri = prefs.getString(KEY_AUDIO_YELLOW_URI, "") ?: "",
+            customRedAudioUri = prefs.getString(KEY_AUDIO_RED_URI, "") ?: ""
         )
     }
 
@@ -44,6 +49,11 @@ class ConfigRepository(context: Context) {
             .putInt(KEY_MAX_PICKUP_M, config.maxPickupMeters)
             .putBoolean(KEY_INCLUDE_PICKUP, config.includePickupInMetrics)
             .putInt(KEY_OVERLAY_SECONDS, config.overlayDurationSeconds.coerceIn(2, 30))
+            .putBoolean(KEY_ENABLE_AUDIO, config.enableAudioAlerts)
+            .putBoolean(KEY_ENABLE_AA_NOTIF, config.enableAndroidAutoNotifications)
+            .putString(KEY_AUDIO_GREEN_URI, config.customGreenAudioUri)
+            .putString(KEY_AUDIO_YELLOW_URI, config.customYellowAudioUri)
+            .putString(KEY_AUDIO_RED_URI, config.customRedAudioUri)
             .apply()
     }
 
@@ -92,6 +102,11 @@ class ConfigRepository(context: Context) {
         private const val KEY_MAX_PICKUP_M = "max_pickup_m"
         private const val KEY_INCLUDE_PICKUP = "include_pickup"
         private const val KEY_OVERLAY_SECONDS = "overlay_seconds"
+        private const val KEY_ENABLE_AUDIO = "enable_audio"
+        private const val KEY_ENABLE_AA_NOTIF = "enable_aa_notif"
+        private const val KEY_AUDIO_GREEN_URI = "audio_green_uri"
+        private const val KEY_AUDIO_YELLOW_URI = "audio_yellow_uri"
+        private const val KEY_AUDIO_RED_URI = "audio_red_uri"
         private const val KEY_OVERLAY_Y = "overlay_y"
         private const val KEY_LAST_SEEN_VERSION = "last_seen_version"
         private const val KEY_PENDING_NOTES_VERSION = "pending_notes_version"

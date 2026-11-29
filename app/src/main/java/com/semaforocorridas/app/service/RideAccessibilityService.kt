@@ -5,20 +5,23 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.semaforocorridas.app.audio.VerdictAudioPlayer
 import com.semaforocorridas.app.data.ConfigRepository
+import com.semaforocorridas.app.data.DiagnosticLog
+import com.semaforocorridas.app.data.RideHistoryRepository
 import com.semaforocorridas.app.engine.RideEvaluator
 import com.semaforocorridas.app.engine.RideOfferParser
 import com.semaforocorridas.app.model.RidePlatform
+import com.semaforocorridas.app.overlay.AndroidAutoNotifier
 import com.semaforocorridas.app.overlay.OverlayManager
 
-/**
- * Serviço de Acessibilidade (somente leitura) otimizado para responder em < 1 segundo.
- * Respeita a seleção ativa de plataforma (Uber, 99 ou Ambos) definida pelo motorista.
- */
 class RideAccessibilityService : AccessibilityService() {
 
     private lateinit var configRepository: ConfigRepository
+    private lateinit var historyRepository: RideHistoryRepository
     private lateinit var overlayManager: OverlayManager
+    private lateinit var androidAutoNotifier: AndroidAutoNotifier
+    private lateinit var audioPlayer: VerdictAudioPlayer
     private val handler = Handler(Looper.getMainLooper())
 
     private var isInspectScheduled: Boolean = false
@@ -33,8 +36,11 @@ class RideAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         configRepository = ConfigRepository(this)
+        historyRepository = RideHistoryRepository(this)
         overlayManager = OverlayManager(this)
-        com.semaforocorridas.app.data.DiagnosticLog.serviceConnected = true
+        androidAutoNotifier = AndroidAutoNotifier(this)
+        audioPlayer = VerdictAudioPlayer(this)
+        DiagnosticLog.serviceConnected = true
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -48,17 +54,14 @@ class RideAccessibilityService : AccessibilityService() {
     override fun onInterrupt() {
         handler.removeCallbacks(processRunnable)
         isInspectScheduled = false
-        if (::overlayManager.isInitialized) {
-            overlayManager.hide()
-        }
+        if (::overlayManager.isInitialized) overlayManager.hide()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(processRunnable)
         isInspectScheduled = false
-        if (::overlayManager.isInitialized) {
-            overlayManager.hide()
-        }
+        if (::overlayManager.isInitialized) overlayManager.hide()
+        if (::audioPlayer.isInitialized) audioPlayer.release()
         super.onDestroy()
     }
 
@@ -76,7 +79,6 @@ class RideAccessibilityService : AccessibilityService() {
                 }
             }
         } catch (_: Exception) {
-            // Fallback abaixo
         }
 
         if (candidateRoots.isEmpty()) {
@@ -88,16 +90,29 @@ class RideAccessibilityService : AccessibilityService() {
         }
 
         for ((platform, root) in candidateRoots) {
-            val collectedTexts = ArrayList<String>(40)
+            val collectedTexts = ArrayList<String>(48)
             collectVisibleTexts(root, collectedTexts, depth = 0)
 
-            val offer = RideOfferParser.parse(collectedTexts, platform)
-            if (offer == null) {
-                com.semaforocorridas.app.data.DiagnosticLog.record(
+            // Se a corrida já foi aceita e está em navegação/andamento, fecha o popup e não gera falsos alertas
+            if (RideOfferParser.isActiveTripScreen(collectedTexts)) {
+                overlayManager.hide()
+                androidAutoNotifier.clear()
+                DiagnosticLog.record(
                     root.packageName?.toString() ?: platform.displayName,
                     collectedTexts.size,
                     collectedTexts,
-                    "Não reconhecido como oferta"
+                    "Corrida ativa/navegação (leitura pausada)"
+                )
+                return
+            }
+
+            val offer = RideOfferParser.parse(collectedTexts, platform)
+            if (offer == null) {
+                DiagnosticLog.record(
+                    root.packageName?.toString() ?: platform.displayName,
+                    collectedTexts.size,
+                    collectedTexts,
+                    "Sem card de oferta pendente"
                 )
                 continue
             }
@@ -112,13 +127,20 @@ class RideAccessibilityService : AccessibilityService() {
             lastOfferTimestampMs = now
 
             val evaluation = RideEvaluator.evaluate(offer, config, startNanos)
-            com.semaforocorridas.app.data.DiagnosticLog.record(
+            historyRepository.recordEvaluation(evaluation)
+
+            DiagnosticLog.record(
                 root.packageName?.toString() ?: platform.displayName,
                 collectedTexts.size,
                 collectedTexts,
-                "${evaluation.verdict} (${evaluation.latencyMs} ms)"
+                "${evaluation.verdict} • Índice ${evaluation.acceptanceIndex} (${evaluation.latencyMs} ms)"
             )
+
             overlayManager.show(evaluation, config.overlayDurationSeconds)
+            if (config.enableAndroidAutoNotifications) {
+                androidAutoNotifier.notifyOffer(evaluation)
+            }
+            audioPlayer.play(evaluation.verdict, config)
             return
         }
     }
@@ -140,7 +162,7 @@ class RideAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val THROTTLE_MS = 80L
-        private const val DUPLICATE_COOLDOWN_MS = 4_000L
+        private const val DUPLICATE_COOLDOWN_MS = 8_000L
         private const val MAX_TREE_DEPTH = 35
         private const val MAX_TEXT_NODES = 350
     }

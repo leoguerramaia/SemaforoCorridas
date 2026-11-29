@@ -9,18 +9,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Motor de avaliação com Índice de Aceitação ponderado (0 a 100).
- *
- * Pesos:
- * - Prioritárias (Peso 3 cada): R$/km e R$/hora
- * - Secundárias (Peso 1 cada): Valor Mínimo, Valor Líquido, Nota Mínima e Distância até Embarque
- *
- * Semáforo:
- * - VERDE: todos os critérios preenchidos (> 0) atingidos
- * - AMARELO: algum critério falhou, mas Índice >= 75 (Favorável)
- * - VERMELHO: algum critério falhou e Índice < 75 (Desfavorável)
- */
 object RideEvaluator {
 
     const val WEIGHT_PRIORITY = 3.0
@@ -61,7 +49,6 @@ object RideEvaluator {
         var weightedSum = 0.0
         var totalWeight = 0.0
 
-        // 1. PRIORITÁRIA (Peso 3): R$/km mínimo
         if (config.minReaisPerKm > 0.0) {
             totalWeight += WEIGHT_PRIORITY
             val score = scoreHigherIsBetter(reaisPerKm, config.minReaisPerKm)
@@ -73,7 +60,6 @@ object RideEvaluator {
             }
         }
 
-        // 2. PRIORITÁRIA (Peso 3): R$/hora mínimo
         if (config.minReaisPerHour > 0.0 && reaisPerHour != null) {
             totalWeight += WEIGHT_PRIORITY
             val score = scoreHigherIsBetter(reaisPerHour, config.minReaisPerHour)
@@ -85,7 +71,6 @@ object RideEvaluator {
             }
         }
 
-        // 3. SECUNDÁRIA (Peso 1): Valor mínimo da corrida
         if (config.minFare > 0.0) {
             totalWeight += WEIGHT_SECONDARY
             val score = scoreHigherIsBetter(offer.fareReais, config.minFare)
@@ -97,7 +82,6 @@ object RideEvaluator {
             }
         }
 
-        // 4. SECUNDÁRIA (Peso 1): Valor líquido mínimo
         if (config.minNetProfit > 0.0) {
             totalWeight += WEIGHT_SECONDARY
             val score = if (netProfit <= 0.0) 0.0 else scoreHigherIsBetter(netProfit, config.minNetProfit)
@@ -109,7 +93,6 @@ object RideEvaluator {
             }
         }
 
-        // 5. SECUNDÁRIA (Peso 1): Nota mínima do passageiro
         if (config.minPassengerRating > 0.0) {
             val rating = offer.passengerRating
             if (rating != null) {
@@ -128,7 +111,6 @@ object RideEvaluator {
             }
         }
 
-        // 6. SECUNDÁRIA (Peso 1): Distância máxima até embarque
         if (config.maxPickupMeters > 0) {
             totalWeight += WEIGHT_SECONDARY
             val score = if (offer.pickupMeters <= config.maxPickupMeters) {

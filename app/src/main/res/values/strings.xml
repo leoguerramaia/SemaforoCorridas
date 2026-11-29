@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Semáforo de Corridas</string>
     <string name="accessibility_service_label">Semáforo de Corridas (Leitor de Ofertas)</string>
-    <string name="accessibility_service_description">Lê apenas os valores, distâncias, tempos e nota exibidos nos cards de oferta do Uber Motorista e da 99 Motorista para calcular instantaneamente se a corrida atende às suas métricas. Não realiza cliques automáticos nem envia dados para a internet.</string>
+    <string name="accessibility_service_description">Lê apenas os cards de oferta ativos do Uber Motorista e da 99 Motorista para calcular instantaneamente se a corrida atende às suas métricas. Não lê durante a corrida ativa e não realiza cliques automáticos.</string>
 </resources>
